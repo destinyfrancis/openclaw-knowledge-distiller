@@ -67,6 +67,53 @@ def transcribe(
 
 # ─── Qwen3-ASR MLX (primary, no API key needed) ───────────────────────────────
 
+# qwen-asr expects language names, not the CLI's documented language codes.
+_QWEN3_LANGUAGE_CODES = {
+    "zh": "Chinese",
+    "yue": "Cantonese",
+    "en": "English",
+    "ar": "Arabic",
+    "de": "German",
+    "fr": "French",
+    "es": "Spanish",
+    "pt": "Portuguese",
+    "id": "Indonesian",
+    "it": "Italian",
+    "ko": "Korean",
+    "ru": "Russian",
+    "th": "Thai",
+    "vi": "Vietnamese",
+    "ja": "Japanese",
+    "tr": "Turkish",
+    "hi": "Hindi",
+    "ms": "Malay",
+    "nl": "Dutch",
+    "sv": "Swedish",
+    "da": "Danish",
+    "fi": "Finnish",
+    "pl": "Polish",
+    "cs": "Czech",
+    "fil": "Filipino",
+    "fa": "Persian",
+    "el": "Greek",
+    "ro": "Romanian",
+    "hu": "Hungarian",
+    "mk": "Macedonian",
+}
+
+
+def _normalize_qwen3_language(language: str | None) -> str | None:
+    """Convert language codes and auto-detection to qwen-asr's argument format."""
+    if language is None:
+        return None
+    cleaned = language.strip()
+    code = cleaned.lower()
+    if code in ("", "auto"):
+        return None
+    # Leave names and other values to the SDK's own language validation.
+    return _QWEN3_LANGUAGE_CODES.get(code, cleaned)
+
+
 def _transcribe_qwen3_mlx(
     audio_path: Path,
     language: str | None,
@@ -98,7 +145,7 @@ def _transcribe_qwen3_mlx(
     if progress_callback:
         progress_callback(0.3, "Transcribing with Qwen3-ASR...")
 
-    lang_code = language or "auto"
+    lang_code = _normalize_qwen3_language(language)
     results = model.transcribe(
         audio=str(audio_path),
         language=lang_code,
@@ -163,7 +210,7 @@ def _transcribe_qwen3_mlx_chunked(
             if progress_callback:
                 progress_callback(0.1 + 0.8 * i / len(chunks), f"Chunk {i+1}/{len(chunks)}...")
 
-            lang_code = language or "auto"
+            lang_code = _normalize_qwen3_language(language)
             results = model.transcribe(audio=str(chunk_path), language=lang_code, context=custom_prompt)
             chunk_text = results[0].text.strip() if results else ""
             texts.append(chunk_text)
