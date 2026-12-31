@@ -131,17 +131,18 @@ def _transcribe_qwen3_mlx_chunked(
     except ImportError as e:
         raise RuntimeError("qwen3-asr not installed. Run: pip install qwen-asr") from e
 
+    duration = _get_audio_duration(audio_path)
+    if duration is None or duration <= chunk_seconds:
+        # The single-pass helper loads its own model.
+        return _transcribe_qwen3_mlx(
+            audio_path, language, model_size, custom_prompt, progress_callback
+        )
+
     model_id = QWEN3_MODELS.get(model_size.lower(), QWEN3_MODELS["1.7b"])
 
     if progress_callback:
         progress_callback(0.05, "Loading Qwen3-ASR model...")
     model = Qwen3ASRModel.from_pretrained(model_id)
-
-    # Get duration
-    duration = _get_audio_duration(audio_path)
-    if duration is None or duration <= chunk_seconds:
-        # Short audio: single pass
-        return _transcribe_qwen3_mlx(audio_path, language, model_size, custom_prompt, progress_callback)
 
     # Split into chunks
     overlap = 6  # seconds of overlap between chunks
